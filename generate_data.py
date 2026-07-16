@@ -1,10 +1,26 @@
+"""
+Synthetic data generator for the Contractor Compliance Agent.
+Creates contractors.csv, training_logs.csv, permits.csv, insurance.csv,
+and toolbox_talks.csv under ./data/.
+
+Run this once before starting the app:
+    python generate_data.py
+"""
+
+import os
+import random
+from datetime import timedelta
+
 import pandas as pd
 from faker import Faker
-import random
-from datetime import datetime, timedelta
 
 fake = Faker()
 random.seed(42)
+Faker.seed(42)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+os.makedirs(DATA_DIR, exist_ok=True)
 
 N_CONTRACTORS = 30
 
@@ -98,10 +114,10 @@ for c in contractors:
 df_toolbox = pd.DataFrame(toolbox)
 
 # Save all
-df_contractors.to_csv("data/contractors.csv", index=False)
-df_training.to_csv("data/training_logs.csv", index=False)
-df_permits.to_csv("data/permits.csv", index=False)
-df_insurance.to_csv("data/insurance.csv", index=False)
-df_toolbox.to_csv("data/toolbox_talks.csv", index=False)
+df_contractors.to_csv(os.path.join(DATA_DIR, "contractors.csv"), index=False)
+df_training.to_csv(os.path.join(DATA_DIR, "training_logs.csv"), index=False)
+df_permits.to_csv(os.path.join(DATA_DIR, "permits.csv"), index=False)
+df_insurance.to_csv(os.path.join(DATA_DIR, "insurance.csv"), index=False)
+df_toolbox.to_csv(os.path.join(DATA_DIR, "toolbox_talks.csv"), index=False)
 
-print("Synthetic data generated successfully in /data folder")
+print(f"Synthetic data generated successfully in {DATA_DIR}")
