@@ -40,9 +40,9 @@ trainings = []
 required_trainings = ["H2S Safety", "Fire Watch", "Confined Space", "Working at Heights", "First Aid"]
 for c in contractors:
     for t in required_trainings:
-        completed = random.random() > 0.2  # 80% chance completed
+        completed = random.random() > 0.05  # 95% chance completed
         if completed:
-            completed_date = fake.date_between(start_date="-2y", end_date="today")
+            completed_date = fake.date_between(start_date="-385d", end_date="today")
             expiry_date = completed_date + timedelta(days=365)
         else:
             completed_date = None
@@ -62,8 +62,8 @@ permits = []
 for c in contractors:
     n_permits = random.randint(1, 2)
     for _ in range(n_permits):
-        issue_date = fake.date_between(start_date="-60d", end_date="today")
-        valid_days = random.choice([7, 14, 30])
+        issue_date = fake.date_between(start_date="-15d", end_date="today")
+        valid_days = random.choice([14, 30, 45, 60])
         expiry_date = issue_date + timedelta(days=valid_days)
         permits.append({
             "contractor_id": c["contractor_id"],
@@ -71,18 +71,22 @@ for c in contractors:
             "permit_number": fake.bothify(text="PMT-####-???"),
             "issue_date": issue_date,
             "expiry_date": expiry_date,
-            "status": random.choice(["Active", "Active", "Active", "Expired", "Revoked"])
+            "status": random.choices(
+                ["Active", "Expired", "Revoked"], weights=[5, 1, 1]
+            )[0]
         })
 df_permits = pd.DataFrame(permits)
 
 # Insurance
 insurance = []
 for c in contractors:
-    has_insurance = random.random() > 0.15
+    has_insurance = random.random() > 0.08
     if has_insurance:
         issue_date = fake.date_between(start_date="-1y", end_date="today")
         expiry_date = issue_date + timedelta(days=365)
-        coverage = random.choice([500000, 1000000, 2000000, 5000000])
+        coverage = random.choices(
+            [500000, 1000000, 2000000, 5000000], weights=[1, 3, 3, 3]
+        )[0]
     else:
         issue_date = None
         expiry_date = None

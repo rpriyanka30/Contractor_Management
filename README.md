@@ -54,15 +54,27 @@ This project deliberately separates **decision-making** from **reasoning**:
 ## Setup
 
 ### 1. Install Python dependencies
+It's a good idea to do this inside a virtual environment so package versions don't
+clash with other Python projects on your machine:
 ```bash
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
 ### 2. Install Ollama (free, local, one-time)
-Download from **https://ollama.com** (Windows/Mac/Linux installers available), then:
+Download from **https://ollama.com** (Windows/Mac/Linux installers available).
+
+On Windows and Mac, the installer sets Ollama up as a background service that starts
+automatically — you generally do **not** need to run `ollama serve` yourself. Check it's
+running with:
 ```bash
-ollama serve            # starts the local model server (leave running)
-ollama pull llama3.1    # downloads a tool-capable model, ~4-5 GB, one-time
+ollama list
+```
+If that returns without an error (even an empty list), Ollama is already up. Then pull a
+tool-capable model, one-time (~4-5 GB):
+```bash
+ollama pull llama3.1
 ```
 You can swap in any other tool-calling-capable Ollama model (e.g. `qwen2.5:7b-instruct`,
 `mistral-nemo`) by changing `MODEL` at the top of `agent.py`.
@@ -115,6 +127,41 @@ python agent.py
 A contractor's overall status is `CLEARED` only if **all four** categories pass. The
 weighted score (Training 35 / Permits 30 / Insurance 25 / Toolbox 10) gives a graded
 view for contractors who are close to full compliance rather than a flat yes/no.
+
+## Troubleshooting
+
+**`ollama serve` fails with `bind: Only one usage of each socket address...`**
+Ollama is already running as a background service (normal on Windows/Mac installs) — you
+don't need to start it manually. Confirm with `ollama list`; if that works, skip straight
+to `ollama pull llama3.1` and then run the app.
+
+**Sidebar shows "Ollama not detected"**
+- Confirm `ollama list` works in a terminal.
+- Confirm you've pulled a model: `ollama pull llama3.1`.
+- Look for the Ollama icon in the system tray / menu bar and check it's running.
+
+**"Ask the Agent" tab errors or times out**
+The first response after starting Ollama can be slow while it loads the model into
+memory. Subsequent questions are faster. If it still fails, check the terminal running
+`app.py` for the underlying error — `agent.py` surfaces connection issues as a plain-text
+message in the chat instead of crashing the app.
+
+## From demo to real-time production
+
+The rule engine (`rules.py`) is already architected the right way for a real deployment:
+it's instant and deterministic, so a real access-control decision would never wait on an
+LLM or risk a hallucinated answer — only the conversational "Ask the Agent" tab touches
+the LLM at all. Getting from this demo to an actual production, real-time system would
+mainly mean adding infrastructure around that core, not rethinking it:
+
+| Area | Demo (this repo) | Production |
+|------|-------------------|------------|
+| Data source | Static CSVs, fake data | Live sync/API from the real LMS, permit-to-work, insurance, and toolbox-talk systems, into a real database |
+| Trigger | Manual dashboard lookup | Automatic check at badge swipe / turnstile / kiosk, calling `evaluate_contractor()` directly |
+| Serving | Streamlit + in-process cache | A small backend API (e.g. FastAPI) wrapping `rules.py`, with Streamlit as one client/dashboard on top of it |
+| LLM availability | Local Ollama on one machine | Optional for the chat/explanation layer only — gate decisions keep working even if it's down |
+| Audit trail | None — stateless | Persisted log of every check, decision, and any manual override, with who/when/why |
+| Security | Plain CSVs, no auth | Encrypted storage, access control, and proper handling of contractor PII/insurance data |
 
 ## Files
 

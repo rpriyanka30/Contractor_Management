@@ -1,7 +1,7 @@
 """
 Agentic layer: a tool-calling LLM agent built on top of the deterministic
 compliance rule engine in rules.py.
-
+ 
 Design choice (this is the differentiator you can explain to anyone who
 asks about the AI in this project):
 - The LLM never decides compliance itself. It can only call tools that
@@ -13,15 +13,15 @@ asks about the AI in this project):
 - Runs 100% locally and free via Ollama (https://ollama.com) - no API
   key, no per-token cost, no data leaving your machine.
 """
-
+ 
 import json
-
+ 
 import ollama
-
+ 
 import rules
-
+ 
 MODEL = "llama3.1"  # any tool-capable local model works, e.g. "qwen2.5:7b-instruct"
-
+ 
 TOOLS = [
     {
         "type": "function",
@@ -90,7 +90,7 @@ TOOLS = [
         },
     },
 ]
-
+ 
 TOOL_IMPL = {
     "check_contractor": lambda **kw: rules.evaluate_contractor(kw["contractor_id"]),
     "find_contractor_by_name": lambda **kw: rules.find_contractor_by_name(kw["name_fragment"]),
@@ -98,7 +98,7 @@ TOOL_IMPL = {
     "list_expiring_soon": lambda **kw: rules.list_expiring_soon(kw.get("days", 14)),
     "site_summary": lambda **kw: rules.site_summary(kw.get("site")),
 }
-
+ 
 SYSTEM_PROMPT = """You are a contractor site-access compliance assistant for an oil, gas \
 and mining operator. You have tools that query a deterministic compliance rule engine - \
 the tool outputs are ground truth and you must never contradict, soften, or override \
@@ -106,16 +106,16 @@ them. Always call a tool before answering any question about a specific contract
 site, or compliance status; never guess. Be concise, cite contractor IDs, and clearly \
 state CLEARED / NOT CLEARED plus the reasons. If asked something the tools can't \
 answer, say so plainly."""
-
-
+ 
+ 
 def is_ollama_available():
     try:
         ollama.list()
         return True
     except Exception:
         return False
-
-
+ 
+ 
 def run_agent(user_message, history=None, model=MODEL, max_hops=5):
     """
     One turn of the agent loop.
@@ -127,14 +127,27 @@ def run_agent(user_message, history=None, model=MODEL, max_hops=5):
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [
         {"role": "user", "content": user_message}
     ]
-
+ 
     tool_trace = []
-
+ 
     for _ in range(max_hops):
-        response = ollama.chat(model=model, messages=messages, tools=TOOLS)
+        try:
+            response = ollama.chat(model=model, messages=messages, tools=TOOLS)
+        except Exception as e:  # noqa: BLE001 - Ollama may be down, model missing, etc.
+            reply = (
+                f"The agent couldn't reach Ollama ({e}). Make sure `ollama serve` is "
+                f"running and that you've pulled a tool-capable model, e.g. "
+                f"`ollama pull {model}`."
+            )
+            history = history + [
+                {"role": "user", "content": user_message},
+                {"role": "assistant", "content": reply},
+            ]
+            return reply, history, tool_trace
+ 
         msg = response["message"]
         messages.append(msg)
-
+ 
         tool_calls = msg.get("tool_calls")
         if not tool_calls:
             reply = msg.get("content", "")
@@ -143,7 +156,7 @@ def run_agent(user_message, history=None, model=MODEL, max_hops=5):
                 {"role": "assistant", "content": reply},
             ]
             return reply, history, tool_trace
-
+ 
         for call in tool_calls:
             name = call["function"]["name"]
             args = call["function"].get("arguments", {}) or {}
@@ -158,15 +171,15 @@ def run_agent(user_message, history=None, model=MODEL, max_hops=5):
                 result = {"error": str(e)}
             tool_trace.append({"tool": name, "args": args, "result": result})
             messages.append({"role": "tool", "content": json.dumps(result, default=str)})
-
+ 
     fallback = "I gathered the compliance data but couldn't finalize a response - please rephrase your question."
     history = history + [
         {"role": "user", "content": user_message},
         {"role": "assistant", "content": fallback},
     ]
     return fallback, history, tool_trace
-
-
+ 
+ 
 if __name__ == "__main__":
     # Quick manual test from the command line: python agent.py
     if not is_ollama_available():
